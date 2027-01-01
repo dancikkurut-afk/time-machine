@@ -1,0 +1,9 @@
+const GAME = {
+  WIDTH: 960,
+  HEIGHT: 540,
+  WORLD_WIDTH: 2400,
+  GRAVITY: 900,
+  PLAYER_SPEED: 220,
+  PLAYER_JUMP: 430,
+  SAVE_KEY: 'timemachine_save_v1'
+};
