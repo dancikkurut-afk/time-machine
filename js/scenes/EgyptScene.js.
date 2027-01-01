@@ -1,0 +1,145 @@
+class EgyptScene extends Phaser.Scene {
+  constructor() { super('EgyptScene'); }
+
+  create() {
+    this.inventory = [];
+    this.collected = [];
+    this.jumpQueued = false;
+
+    const saved = this.loadSave();
+
+    // Фон с параллаксом
+    this.add.image(GAME.WIDTH / 2, GAME.HEIGHT / 2, 'sky').setScrollFactor(0).setDisplaySize(GAME.WIDTH, GAME.HEIGHT).setDepth(-10);
+    this.add.image(800, 90, 'sun').setScrollFactor(0.02).setDepth(-9);
+    [300, 900, 1500, 2100].forEach(x => {
+      this.add.image(x, 500, 'pyramid').setOrigin(0.5, 1).setScrollFactor(0.3).setDepth(-8);
+    });
+    for (let x = 0; x <= GAME.WORLD_WIDTH; x += 500) {
+      this.add.image(x, 520, 'dune').setOrigin(0.5, 1).setScrollFactor(0.6).setDepth(-7);
+    }
+
+    // Мир
+    this.physics.world.setBounds(0, 0, GAME.WORLD_WIDTH, GAME.HEIGHT);
+    this.cameras.main.setBounds(0, 0, GAME.WORLD_WIDTH, GAME.HEIGHT);
+
+    this.ground = this.physics.add.staticGroup();
+    for (let x = 0; x < GAME.WORLD_WIDTH; x += 64) {
+      this.ground.create(x + 32, 516, 'ground');
+    }
+
+    this.platforms = this.physics.add.staticGroup();
+    this.platforms.create(1200, 380, 'ledge');
+
+    // Игрок
+    const start = saved && saved.scene === 'egypt' ? saved : { x: 120, y: 440 };
+    this.player = this.physics.add.sprite(start.x, start.y, 'player');
+    this.player.setCollideWorldBounds(true);
+    this.player.body.setSize(20, 44).setOffset(6, 2);
+    this.physics.add.collider(this.player, this.ground);
+    this.physics.add.collider(this.player, this.platforms);
+
+    this.cameras.main.startFollow(this.player, true, 0.1, 0.1);
+
+    // Предметы
+    this.items = this.physics.add.group({ allowGravity: false, immovable: true });
+    const defs = [
+      { id: 'ankh', name: 'Анкх', x: 700, y: 480, tex: 'ankh' },
+      { id: 'key', name: 'Золотой ключ', x: 1200, y: 352, tex: 'key' }
+    ];
+    if (saved && Array.isArray(saved.collected)) {
+      this.collected = saved.collected.slice();
+    }
+    if (saved && Array.isArray(saved.inv)) {
+      this.inventory = saved.inv.slice();
+    }
+    defs.forEach(d => {
+      if (this.collected.includes(d.id)) return;
+      const item = this.items.create(d.x, d.y, d.tex);
+      item.setData('id', d.id).setData('name', d.name);
+    });
+
+    this.physics.add.overlap(this.player, this.items, this.collect, null, this);
+
+    // Управление
+    this.cursors = this.input.keyboard ? this.input.keyboard.createCursorKeys() : null;
+    this.spaceKey = this.input.keyboard ? this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE) : null;
+
+    this.joystick = new Joystick(this, 110, 430, 60);
+
+    this.jumpBtn = this.add.circle(860, 430, 55, 0xffffff, 0.2)
+      .setStrokeStyle(3, 0xffffff, 0.4)
+      .setScrollFactor(0).setDepth(200)
+      .setInteractive()
+      .on('pointerdown', () => { this.jumpQueued = true; });
+    this.add.text(860, 430, 'ПРЫЖОК', { font: '16px monospace', fill: '#ffffff' })
+      .setOrigin(0.5).setScrollFactor(0).setDepth(201);
+
+    // HUD
+    this.hud = this.add.text(16, 12, '', {
+      font: '16px monospace', fill: '#ffffff',
+      backgroundColor: '#00000066', padding: { x: 8, y: 6 }
+    }).setScrollFactor(0).setDepth(300);
+    this.updateHud();
+
+    this.add.text(GAME.WIDTH / 2, 20, 'Древний Египет', {
+      font: '18px monospace', fill: '#ffe08a'
+    }).setOrigin(0.5, 0).setScrollFactor(0).setDepth(300);
+
+    // Автосохранение
+    this.time.addEvent({ delay: 5000, loop: true, callback: () => this.save() });
+    this.onHide = () => { if (document.hidden) this.save(); };
+    document.addEventListener('visibilitychange', this.onHide);
+    this.events.once('shutdown', () => document.removeEventListener('visibilitychange', this.onHide));
+  }
+
+  update() {
+    if (!this.player || !this.player.body) return;
+
+    let dir = 0;
+    if (this.cursors && this.cursors.left.isDown) dir = -1;
+    if (this.cursors && this.cursors.right.isDown) dir = 1;
+    if (Math.abs(this.joystick.vec.x) > 0.15) dir = this.joystick.vec.x;
+
+    this.player.setVelocityX(dir * GAME.PLAYER_SPEED);
+    if (dir !== 0) this.player.setFlipX(dir < 0);
+
+    const wantJump = this.jumpQueued || (this.spaceKey && Phaser.Input.Keyboard.JustDown(this.spaceKey));
+    if (wantJump && this.player.body.blocked.down) {
+      this.player.setVelocityY(-GAME.PLAYER_JUMP);
+    }
+    this.jumpQueued = false;
+  }
+
+  collect(player, item) {
+    const id = item.getData('id');
+    const name = item.getData('name');
+    item.destroy();
+    this.inventory.push(name);
+    this.collected.push(id);
+    this.updateHud();
+    this.save();
+  }
+
+  updateHud() {
+    const inv = this.inventory.length ? this.inventory.join(', ') : 'пусто';
+    this.hud.setText(`Инвентарь: ${inv}`);
+  }
+
+  save() {
+    const data = {
+      scene: 'egypt',
+      x: Math.round(this.player.x),
+      y: Math.round(this.player.y),
+      inv: this.inventory,
+      collected: this.collected
+    };
+    try { localStorage.setItem(GAME.SAVE_KEY, JSON.stringify(data)); } catch (e) { /* хранилище недоступно */ }
+  }
+
+  loadSave() {
+    try {
+      const raw = localStorage.getItem(GAME.SAVE_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) { return null; }
+  }
+}
