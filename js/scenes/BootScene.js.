@@ -1,0 +1,70 @@
+class BootScene extends Phaser.Scene {
+  constructor() { super('BootScene'); }
+
+  create() {
+    const g = this.make.graphics({ x: 0, y: 0, add: false });
+
+    // Персонаж (32x48)
+    g.fillStyle(0x8b5a2b); g.fillRect(8, 18, 16, 20);
+    g.fillStyle(0xd9a66b); g.fillCircle(16, 12, 8);
+    g.fillStyle(0xf2e6c2); g.fillRect(8, 4, 16, 5);
+    g.fillStyle(0x2b2b2b); g.fillRect(10, 38, 5, 10); g.fillRect(17, 38, 5, 10);
+    g.generateTexture('player', 32, 48); g.clear();
+
+    // Блок песчаника (64x32)
+    g.fillStyle(0xc89b5a); g.fillRect(0, 0, 64, 32);
+    g.lineStyle(2, 0x8a6236, 1);
+    g.strokeRect(0, 0, 64, 32); g.lineBetween(0, 16, 64, 16); g.lineBetween(32, 0, 32, 16);
+    g.generateTexture('ground', 64, 32); g.clear();
+
+    // Выступ (160x16)
+    g.fillStyle(0xb88a4a); g.fillRect(0, 0, 160, 16);
+    g.fillStyle(0xd9a86a); g.fillRect(0, 0, 160, 4);
+    g.generateTexture('ledge', 160, 16); g.clear();
+
+    // Солнце (80x80)
+    g.fillStyle(0xffd36b, 0.35); g.fillCircle(40, 40, 40);
+    g.fillStyle(0xffe58a, 1); g.fillCircle(40, 40, 24);
+    g.generateTexture('sun', 80, 80); g.clear();
+
+    // Пирамида (220x200)
+    g.fillStyle(0xc9a15a); g.fillTriangle(0, 200, 110, 0, 220, 200);
+    g.fillStyle(0xa8823e); g.fillTriangle(110, 0, 220, 200, 140, 200);
+    g.generateTexture('pyramid', 220, 200); g.clear();
+
+    // Дюна (600x120)
+    g.fillStyle(0xd9b577); g.fillEllipse(300, 120, 600, 160);
+    g.generateTexture('dune', 600, 120); g.clear();
+
+    // Небо (16x540, растягивается по высоте)
+    const top = [0x1b3a6b, 0x3b5b94, 0xf2a65a];
+    for (let y = 0; y < 540; y++) {
+      const t = y / 540;
+      const c = t < 0.6 ? lerpColor(top[0], top[1], t / 0.6) : lerpColor(top[1], top[2], (t - 0.6) / 0.4);
+      g.fillStyle(c); g.fillRect(0, y, 16, 1);
+    }
+    g.generateTexture('sky', 16, 540); g.clear();
+
+    // Анкх (24x32)
+    g.lineStyle(3, 0xffcc33, 1); g.strokeCircle(12, 8, 6);
+    g.fillStyle(0xffcc33); g.fillRect(10, 14, 4, 16); g.fillRect(5, 20, 14, 4);
+    g.generateTexture('ankh', 24, 32); g.clear();
+
+    // Ключ (24x16)
+    g.fillStyle(0xffcc33); g.fillCircle(6, 8, 6);
+    g.fillRect(11, 6, 12, 4); g.fillRect(19, 10, 3, 6);
+    g.generateTexture('key', 24, 16); g.clear();
+
+    g.destroy();
+    this.scene.start('EgyptScene');
+  }
+}
+
+function lerpColor(a, b, t) {
+  const ar = (a >> 16) & 255, ag = (a >> 8) & 255, ab = a & 255;
+  const br = (b >> 16) & 255, bg = (b >> 8) & 255, bb = b & 255;
+  const r = Math.round(ar + (br - ar) * t);
+  const gr = Math.round(ag + (bg - ag) * t);
+  const bl = Math.round(ab + (bb - ab) * t);
+  return (r << 16) | (gr << 8) | bl;
+}
